@@ -1,0 +1,8 @@
+{
+  "name": "VannieJay Content Studio",
+  "description": "AI-powered media studio for real estate marketers that repurposes property descriptions, photos, and eFliers into branded marketing assets.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
