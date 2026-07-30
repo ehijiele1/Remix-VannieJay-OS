@@ -1,0 +1,65 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "zai/glm-4.6",
+  "small_model": "zai/glm-4.5-air",
+  "provider": {
+    "zai": {
+      "options": {
+        "baseURL": "https://api.z.ai/api/paas/v4"
+      }
+    }
+  },
+  "mcp": {
+    "filesystem": {
+      "type": "local",
+      "command": ["npx", "-y", "@modelcontextprotocol/server-filesystem", "."],
+      "enabled": true,
+      "description": "Project-scoped filesystem read/write (rooted at this repo only)"
+    },
+    "git": {
+      "type": "local",
+      "command": ["npx", "-y", "@modelcontextprotocol/server-git", "--repository", "."],
+      "enabled": true,
+      "description": "Safe git operations: status, diff, log, branch. No destructive ops without explicit instruction."
+    },
+    "eslint": {
+      "type": "local",
+      "command": ["node", "./scripts/mcp-eslint.mjs"],
+      "enabled": true,
+      "description": "Wraps `next lint` so lint diagnostics are surfaced as MCP tools"
+    },
+    "axe": {
+      "type": "local",
+      "command": ["node", "./scripts/mcp-axe.mjs"],
+      "enabled": true,
+      "description": "Runs axe-core against rendered pages or component HTML to surface WCAG 2.1 AA violations"
+    },
+    "next-dev": {
+      "type": "local",
+      "command": ["node", "./scripts/mcp-next-dev.mjs"],
+      "enabled": true,
+      "description": "Starts `next dev`, tails build/runtime errors, exposes them as tools"
+    }
+  },
+  "agent": {
+    "ui-refactor": {
+      "prompt_file": "./.opencode/agents/ui-refactor.md",
+      "model": "zai/glm-4.6",
+      "tools": {
+        "bash": true,
+        "edit": true,
+        "write": true,
+        "read": true,
+        "grep": true,
+        "glob": true,
+        "webfetch": false,
+        "task": false
+      }
+    }
+  },
+  "permission": {
+    "edit": "ask",
+    "bash": "ask",
+    "webfetch": "deny"
+  }
+}

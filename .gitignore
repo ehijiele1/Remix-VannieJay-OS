@@ -5,3 +5,6 @@ coverage/
 *.log
 .env*
 !.env.example
+smoke.*
+.opencode/audit-baseline.md
+
