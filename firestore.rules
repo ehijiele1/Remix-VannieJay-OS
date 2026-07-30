@@ -1,0 +1,60 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Global Helper Functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Default Deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Campaigns Collection Security
+    match /campaigns/{campaignId} {
+      allow read: if true; // Public listings allowed for showcase
+      allow create, update: if (
+        incoming().title is string &&
+        incoming().title.size() <= 200 &&
+        (!('price' in incoming()) || incoming().price is string) &&
+        (!('location' in incoming()) || incoming().location is string)
+      );
+      allow delete: if isSignedIn();
+    }
+
+    // Vault Items Collection Security
+    match /vault/{vaultItemId} {
+      allow read: if true;
+      allow create, update: if (
+        incoming().id is string &&
+        incoming().id.size() <= 128
+      );
+      allow delete: if isSignedIn();
+    }
+
+    // Leads / Inquiries Collection Security
+    match /leads/{leadId} {
+      allow create: if (
+        incoming().name is string &&
+        incoming().name.size() <= 100 &&
+        incoming().contact is string &&
+        incoming().contact.size() <= 100
+      );
+      allow read, delete: if isSignedIn();
+    }
+  }
+}
