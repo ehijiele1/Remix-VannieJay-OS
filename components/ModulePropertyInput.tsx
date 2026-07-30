@@ -59,6 +59,39 @@ export const ModulePropertyInput: React.FC<ModulePropertyInputProps> = ({
   const [dragOverPhotos, setDragOverPhotos] = useState(false);
   const [dragOverFlier, setDragOverFlier] = useState(false);
 
+  // Single vs Bulk Property Edit Mode State
+  const [editMode, setEditMode] = useState<'single' | 'bulk'>('single');
+  const [bulkListings, setBulkListings] = useState<PropertyListing[]>([]);
+  const [selectedBulkIds, setSelectedBulkIds] = useState<string[]>([]);
+  const [bulkSearchQuery, setBulkSearchQuery] = useState('');
+  const csvImportRef = useRef<HTMLInputElement>(null);
+
+  // Initialize bulkListings with current listing and presets
+  useEffect(() => {
+    setBulkListings((prev) => {
+      if (prev.length === 0) {
+        return [listing, ...INITIAL_VAULT.map((v) => ({
+          id: v.id,
+          title: v.headline,
+          headline: v.headline,
+          price: v.price,
+          location: v.location,
+          propertyType: v.propertyType,
+          bedrooms: v.bedrooms,
+          itemCode: v.itemCode,
+          description: v.description,
+          businessName: 'VannieJay Marketing',
+          developerCredit: v.developerCredit,
+          photos: v.photos || [],
+          tone: 'Premium & Aspirational' as MessageTone,
+          targetPlatform: 'All Platforms' as TargetPlatform,
+          showPrice: true
+        }))];
+      }
+      return prev;
+    });
+  }, [listing]);
+
   // Batch Upload Processing Utility State
   const [uploadMode, setUploadMode] = useState<'single' | 'batch'>('single');
   const [batchQueue, setBatchQueue] = useState<BatchQueueItem[]>([]);
@@ -205,6 +238,120 @@ export const ModulePropertyInput: React.FC<ModulePropertyInputProps> = ({
     }));
     setFlierSuccess(`Loaded "${data.headline}" into active property workspace!`);
     setTimeout(() => setFlierSuccess(null), 3500);
+  };
+
+  // Bulk Property Editing Helpers
+  const handleUpdateBulkItem = (id: string, field: keyof PropertyListing, value: any) => {
+    setBulkListings((prev) =>
+      prev.map((item) => (item.id === id ? { ...item, [field]: value } : item))
+    );
+    if (listing.id === id) {
+      setListing((prev) => ({ ...prev, [field]: value }));
+    }
+  };
+
+  const handleAddBulkRow = () => {
+    const newItem = createEmptyListing();
+    setBulkListings((prev) => [newItem, ...prev]);
+    setFlierSuccess('Added new empty property row to bulk editor!');
+    setTimeout(() => setFlierSuccess(null), 2500);
+  };
+
+  const handleDeleteBulkItem = (id: string) => {
+    setBulkListings((prev) => prev.filter((item) => item.id !== id));
+    setSelectedBulkIds((prev) => prev.filter((i) => i !== id));
+  };
+
+  const handleToggleSelectBulk = (id: string) => {
+    setSelectedBulkIds((prev) =>
+      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAllBulk = () => {
+    if (selectedBulkIds.length === bulkListings.length) {
+      setSelectedBulkIds([]);
+    } else {
+      setSelectedBulkIds(bulkListings.map((b) => b.id));
+    }
+  };
+
+  const handleSetActiveFromBulk = (item: PropertyListing) => {
+    setListing(item);
+    setEditMode('single');
+    setFlierSuccess(`"${item.headline || item.title}" loaded as active workspace property!`);
+    setTimeout(() => setFlierSuccess(null), 3000);
+  };
+
+  const handleExportBulkCSV = () => {
+    const headers = ['ID', 'Headline', 'Price', 'Location', 'PropertyType', 'Bedrooms', 'ItemCode', 'Developer'];
+    const rows = bulkListings.map((item) => [
+      item.id,
+      `"${(item.headline || '').replace(/"/g, '""')}"`,
+      `"${(item.price || '').replace(/"/g, '""')}"`,
+      `"${(item.location || '').replace(/"/g, '""')}"`,
+      `"${(item.propertyType || '').replace(/"/g, '""')}"`,
+      `"${(item.bedrooms || '').replace(/"/g, '""')}"`,
+      `"${(item.itemCode || '').replace(/"/g, '""')}"`,
+      `"${(item.developerCredit || '').replace(/"/g, '""')}"`
+    ]);
+
+    const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `VannieJay_Bulk_Listings_${Date.now()}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleImportBulkCSV = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      try {
+        const text = event.target?.result as string;
+        const lines = text.split('\n').filter((l) => l.trim().length > 0);
+        if (lines.length < 2) return;
+
+        const newListings: PropertyListing[] = [];
+        for (let i = 1; i < lines.length; i++) {
+          const cols = lines[i].split(',').map((c) => c.trim().replace(/^"|"$/g, ''));
+          if (cols.length >= 2) {
+            newListings.push({
+              id: cols[0] || `csv-${Date.now()}-${i}`,
+              title: cols[1] || 'CSV Listing',
+              headline: cols[1] || 'CSV Listing',
+              price: cols[2] || '',
+              location: cols[3] || '',
+              propertyType: (cols[4] as PropertyType) || 'Apartment',
+              bedrooms: cols[5] || '3-Bedroom',
+              itemCode: cols[6] || `CSV-${i}`,
+              description: '',
+              businessName: 'VannieJay Marketing',
+              developerCredit: cols[7] || '',
+              photos: [],
+              tone: 'Premium & Aspirational',
+              targetPlatform: 'All Platforms',
+              showPrice: true
+            });
+          }
+        }
+
+        if (newListings.length > 0) {
+          setBulkListings((prev) => [...newListings, ...prev]);
+          setFlierSuccess(`Imported ${newListings.length} property listings from CSV!`);
+          setTimeout(() => setFlierSuccess(null), 3000);
+        }
+      } catch (err) {
+        setFlierError('Error parsing CSV file format.');
+      }
+    };
+    reader.readAsText(file);
   };
 
   const handleRemoveBatchItem = (id: string) => {
@@ -422,8 +569,277 @@ export const ModulePropertyInput: React.FC<ModulePropertyInputProps> = ({
 
   return (
     <div className="max-w-5xl mx-auto space-y-8 pb-12">
-      {/* Intro Header + Vault Drawer Trigger */}
-      <div className="bg-[#F5F5F5] border border-[#D9D9D9] p-6 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Hidden File Input for CSV Import */}
+      <input
+        type="file"
+        ref={csvImportRef}
+        onChange={handleImportBulkCSV}
+        accept=".csv"
+        className="hidden"
+      />
+
+      {/* Mode Switcher Banner: Single Property Edit vs Bulk Property Edit */}
+      <div className="bg-[#0A2540] dark:bg-slate-900 text-white p-4 rounded-2xl flex flex-col sm:flex-row items-center justify-between gap-4 shadow-sm border border-slate-800">
+        <div className="flex items-center gap-3">
+          <div className="p-2 bg-indigo-500/20 text-indigo-400 rounded-xl border border-indigo-500/30">
+            <Layers className="w-5 h-5" />
+          </div>
+          <div>
+            <h3 className="font-bold text-sm text-white flex items-center gap-2">
+              <span>Listing Workflow Mode</span>
+              <span className="text-[10px] font-mono bg-indigo-500/30 text-indigo-300 px-2 py-0.5 rounded-full border border-indigo-500/40">
+                {editMode === 'bulk' ? 'Multi-Listing Dashboard' : 'Single Listing Editor'}
+              </span>
+            </h3>
+            <p className="text-xs text-slate-300">
+              Toggle between Single Property Edit mode and Bulk Property Edit Dashboard to manage multi-listing portfolios.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 bg-slate-800/80 p-1 rounded-xl shrink-0 border border-slate-700">
+          <button
+            type="button"
+            onClick={() => setEditMode('single')}
+            className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+              editMode === 'single'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-300 hover:text-white hover:bg-slate-700/60'
+            }`}
+          >
+            Single Property Edit
+          </button>
+          <button
+            type="button"
+            onClick={() => setEditMode('bulk')}
+            className={`px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+              editMode === 'bulk'
+                ? 'bg-indigo-600 text-white shadow-xs'
+                : 'text-slate-300 hover:text-white hover:bg-slate-700/60'
+            }`}
+          >
+            <span>Bulk Property Edit</span>
+            <span className="bg-indigo-400/30 text-indigo-200 text-[10px] font-mono px-1.5 py-0.2 rounded-full">
+              {bulkListings.length}
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* Bulk Property Edit Dashboard View */}
+      {editMode === 'bulk' ? (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl shadow-sm space-y-6">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
+            <div>
+              <h3 className="font-heading text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Database className="w-5 h-5 text-indigo-500" />
+                <span>Bulk Property Portfolio Editor</span>
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Manage, inline-edit, import CSVs, and batch-process AI marketing assets for multiple real estate listings simultaneously.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={handleAddBulkRow}
+                className="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Add Listing Row</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => csvImportRef.current?.click()}
+                className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-800 dark:text-slate-200 font-medium text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer border border-slate-200 dark:border-slate-700"
+              >
+                <Upload className="w-3.5 h-3.5 text-indigo-500" />
+                <span>Import CSV</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleExportBulkCSV}
+                className="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-800 dark:text-slate-200 font-medium text-xs px-3.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer border border-slate-200 dark:border-slate-700"
+              >
+                <Database className="w-3.5 h-3.5 text-emerald-500" />
+                <span>Export CSV</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Bulk Search & Multi-Select Toolbar */}
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-slate-50 dark:bg-slate-950 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
+            <div className="relative w-full sm:w-72">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={bulkSearchQuery}
+                onChange={(e) => setBulkSearchQuery(e.target.value)}
+                placeholder="Search bulk listings..."
+                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-slate-100 pl-9 pr-3 py-2 rounded-xl focus:outline-none focus:border-indigo-500"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 text-xs">
+              <button
+                onClick={handleSelectAllBulk}
+                className="text-slate-600 dark:text-slate-300 font-semibold hover:underline cursor-pointer"
+              >
+                {selectedBulkIds.length === bulkListings.length ? 'Deselect All' : 'Select All'}
+              </button>
+              {selectedBulkIds.length > 0 && (
+                <span className="bg-indigo-500/10 text-indigo-500 text-[11px] font-bold px-2.5 py-0.5 rounded-full border border-indigo-500/20">
+                  {selectedBulkIds.length} Selected
+                </span>
+              )}
+            </div>
+          </div>
+
+          {/* Bulk Table View */}
+          <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xs">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-100 dark:bg-slate-800/80 text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
+                  <th className="p-3 w-10 text-center">
+                    <input
+                      type="checkbox"
+                      checked={selectedBulkIds.length === bulkListings.length && bulkListings.length > 0}
+                      onChange={handleSelectAllBulk}
+                      className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                    />
+                  </th>
+                  <th className="p-3">Item Code</th>
+                  <th className="p-3 min-w-[220px]">Headline / Property Title</th>
+                  <th className="p-3">Price</th>
+                  <th className="p-3">Location</th>
+                  <th className="p-3">Type</th>
+                  <th className="p-3">Bedrooms</th>
+                  <th className="p-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
+                {bulkListings
+                  .filter((b) =>
+                    (b.headline || '').toLowerCase().includes(bulkSearchQuery.toLowerCase()) ||
+                    (b.location || '').toLowerCase().includes(bulkSearchQuery.toLowerCase()) ||
+                    (b.itemCode || '').toLowerCase().includes(bulkSearchQuery.toLowerCase())
+                  )
+                  .map((item) => {
+                    const isSelected = selectedBulkIds.includes(item.id);
+                    const isActive = listing.id === item.id;
+
+                    return (
+                      <tr
+                        key={item.id}
+                        className={`transition-colors ${
+                          isActive
+                            ? 'bg-indigo-500/10 dark:bg-indigo-950/30'
+                            : isSelected
+                            ? 'bg-slate-50 dark:bg-slate-800/40'
+                            : 'hover:bg-slate-50 dark:hover:bg-slate-800/30'
+                        }`}
+                      >
+                        <td className="p-3 text-center">
+                          <input
+                            type="checkbox"
+                            checked={isSelected}
+                            onChange={() => handleToggleSelectBulk(item.id)}
+                            className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                          />
+                        </td>
+                        <td className="p-3 font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                          <input
+                            type="text"
+                            value={item.itemCode || ''}
+                            onChange={(e) => handleUpdateBulkItem(item.id, 'itemCode', e.target.value)}
+                            className="w-20 bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 rounded px-1.5 py-0.5 font-mono"
+                          />
+                        </td>
+                        <td className="p-3 font-bold text-slate-900 dark:text-slate-100">
+                          <input
+                            type="text"
+                            value={item.headline || ''}
+                            onChange={(e) => handleUpdateBulkItem(item.id, 'headline', e.target.value)}
+                            className="w-full bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 rounded px-1.5 py-0.5 font-medium"
+                          />
+                        </td>
+                        <td className="p-3">
+                          <input
+                            type="text"
+                            value={item.price || ''}
+                            onChange={(e) => handleUpdateBulkItem(item.id, 'price', e.target.value)}
+                            className="w-28 bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 rounded px-1.5 py-0.5"
+                          />
+                        </td>
+                        <td className="p-3">
+                          <input
+                            type="text"
+                            value={item.location || ''}
+                            onChange={(e) => handleUpdateBulkItem(item.id, 'location', e.target.value)}
+                            className="w-32 bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 rounded px-1.5 py-0.5"
+                          />
+                        </td>
+                        <td className="p-3">
+                          <select
+                            value={item.propertyType || 'Apartment'}
+                            onChange={(e) => handleUpdateBulkItem(item.id, 'propertyType', e.target.value)}
+                            className="bg-transparent border border-slate-200 dark:border-slate-700 rounded px-1.5 py-0.5 text-xs"
+                          >
+                            <option value="Apartment">Apartment</option>
+                            <option value="Duplex">Duplex</option>
+                            <option value="Villa">Villa</option>
+                            <option value="Terrace">Terrace</option>
+                            <option value="Commercial">Commercial</option>
+                            <option value="Land">Land</option>
+                          </select>
+                        </td>
+                        <td className="p-3">
+                          <input
+                            type="text"
+                            value={item.bedrooms || ''}
+                            onChange={(e) => handleUpdateBulkItem(item.id, 'bedrooms', e.target.value)}
+                            className="w-24 bg-transparent border border-transparent hover:border-slate-300 dark:hover:border-slate-700 focus:border-indigo-500 rounded px-1.5 py-0.5"
+                          />
+                        </td>
+                        <td className="p-3 text-right">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleSetActiveFromBulk(item)}
+                              className={`text-[11px] font-bold px-2.5 py-1 rounded-lg transition-all cursor-pointer ${
+                                isActive
+                                  ? 'bg-emerald-600 text-white'
+                                  : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                              }`}
+                            >
+                              {isActive ? 'Active Workspace' : 'Load Active'}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBulkItem(item.id)}
+                              className="text-slate-400 hover:text-red-500 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                              title="Delete Listing Row"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
+        <>
+          {/* Single Property Editor View */}
+          {/* Intro Header + Vault Drawer Trigger */}
+          <div className="bg-[#F5F5F5] border border-[#D9D9D9] p-6 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <h2 className="font-heading text-xl font-bold text-[#111111] flex items-center gap-2">
             <FileImage className="w-5 h-5 text-[#0A2540]" />
@@ -1418,6 +1834,8 @@ export const ModulePropertyInput: React.FC<ModulePropertyInputProps> = ({
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

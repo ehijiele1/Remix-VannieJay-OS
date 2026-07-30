@@ -1,20 +1,29 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { SYSTEM_PROMPT_B } from '@/lib/ai-service';
+import { validateApiPayload, sanitizeListing } from '@/lib/security-utils';
 
 export async function POST(req: NextRequest) {
   let body: any = null;
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     body = await req.json();
-    const listing = body?.listing;
 
-    if (!listing) {
+    const validation = validateApiPayload(body);
+    if (!validation.isValid) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
+    }
+
+    const rawListing = body?.listing;
+
+    if (!rawListing) {
       return NextResponse.json(
         { error: 'Invalid payload: Property listing data is required.' },
         { status: 400 }
       );
     }
+
+    const listing = sanitizeListing(rawListing);
 
     if (!apiKey) {
       return NextResponse.json(

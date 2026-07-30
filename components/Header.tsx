@@ -13,13 +13,16 @@ import {
   Sun,
   Moon,
   Share2,
-  Users
+  Users,
+  Save,
+  RefreshCw
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
 interface HeaderProps {
   onLoadPreset: (id: string) => void;
   isAiGenerating: boolean;
+  isSaving?: boolean;
   lastSavedTime?: string | null;
   onOpenApiSettings?: () => void;
   onOpenBulkExport?: () => void;
@@ -35,6 +38,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({
   onLoadPreset,
   isAiGenerating,
+  isSaving = false,
   lastSavedTime,
   onOpenApiSettings,
   onOpenBulkExport,
@@ -64,7 +68,7 @@ export const Header: React.FC<HeaderProps> = ({
           />
         </motion.div>
         <div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <h1 className="font-heading text-lg font-bold text-white tracking-tight">
               VannieJay Content Studio
             </h1>
@@ -72,12 +76,20 @@ export const Header: React.FC<HeaderProps> = ({
               <CheckCircle2 className="w-3 h-3 text-emerald-400" />
               Linear Studio UI
             </span>
-            {lastSavedTime && (
-              <span className="bg-emerald-500/10 text-emerald-400 text-[10px] font-mono font-medium px-2.5 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1.5 animate-in fade-in">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
-                <span>Saved at {lastSavedTime}</span>
+
+            {/* Visual Auto-Save Status Indicator next to Save Icon */}
+            {isSaving ? (
+              <span className="bg-amber-500/10 text-amber-400 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full border border-amber-500/20 flex items-center gap-1.5 animate-pulse">
+                <RefreshCw className="w-3 h-3 text-amber-400 animate-spin" />
+                <span>Saving...</span>
               </span>
-            )}
+            ) : lastSavedTime ? (
+              <span className="bg-emerald-500/10 text-emerald-400 text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full border border-emerald-500/20 flex items-center gap-1.5 transition-all">
+                <Save className="w-3 h-3 text-emerald-400" />
+                <span>Changes saved</span>
+                <span className="opacity-70 font-normal">({lastSavedTime})</span>
+              </span>
+            ) : null}
           </div>
           <p className="text-xs text-slate-400 font-normal">
             Automated Real Estate Media Suite • Captions, Pictures, Reels & eFliers

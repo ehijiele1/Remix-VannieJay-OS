@@ -72,17 +72,25 @@ export default function Home() {
     initialGenerated.videoStoryboard.scenes
   );
   const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
-  // Save changes to LocalStorage
+  // Save changes to LocalStorage with real-time saving status
   useEffect(() => {
-    try {
-      localStorage.setItem('vanniejay_listing', JSON.stringify(listing));
-      const now = new Date();
-      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      setTimeout(() => setLastSavedTime(timeStr), 0);
-    } catch (e) {
-      console.warn('Could not save to localStorage:', e);
-    }
+    setIsSaving(true);
+    const saveTimer = setTimeout(() => {
+      try {
+        localStorage.setItem('vanniejay_listing', JSON.stringify(listing));
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        setLastSavedTime(timeStr);
+      } catch (e) {
+        console.warn('Could not save to localStorage:', e);
+      } finally {
+        setIsSaving(false);
+      }
+    }, 400);
+
+    return () => clearTimeout(saveTimer);
   }, [listing]);
 
   // Primary Generate Action
@@ -209,6 +217,7 @@ export default function Home() {
       <Header
         onLoadPreset={handleLoadPreset}
         isAiGenerating={isAiGenerating}
+        isSaving={isSaving}
         lastSavedTime={lastSavedTime}
         onOpenApiSettings={() => setIsApiSettingsOpen(true)}
         onOpenBulkExport={() => setIsBulkExportOpen(true)}
@@ -260,7 +269,9 @@ export default function Home() {
             />
           )}
 
-          {activeTab === 'pictures' && <ModulePictureGenerator listing={listing} />}
+          {activeTab === 'pictures' && (
+            <ModulePictureGenerator listing={listing} setListing={setListing} />
+          )}
 
           {activeTab === 'video' && (
             <ModuleVideoGenerator

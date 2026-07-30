@@ -40,6 +40,7 @@ import { getBrandAssets } from '@/lib/brand-service';
 
 interface ModulePictureGeneratorProps {
   listing: PropertyListing;
+  setListing?: React.Dispatch<React.SetStateAction<PropertyListing>>;
   logoUrl?: string;
   config?: PictureOverlayConfig;
   setConfig?: React.Dispatch<React.SetStateAction<PictureOverlayConfig>>;
@@ -47,6 +48,7 @@ interface ModulePictureGeneratorProps {
 
 export const ModulePictureGenerator: React.FC<ModulePictureGeneratorProps> = ({
   listing,
+  setListing,
   logoUrl,
   config: externalConfig,
   setConfig: externalSetConfig
@@ -57,6 +59,22 @@ export const ModulePictureGenerator: React.FC<ModulePictureGeneratorProps> = ({
   const setConfig = externalSetConfig || setInternalConfig;
 
   const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
+  const [draggedPhotoIndex, setDraggedPhotoIndex] = useState<number | null>(null);
+  const [dragOverPhotoIndex, setDragOverPhotoIndex] = useState<number | null>(null);
+
+  const handleReorderPhotos = (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= listing.photos.length || toIdx >= listing.photos.length) return;
+    const updated = [...listing.photos];
+    const [removed] = updated.splice(fromIdx, 1);
+    updated.splice(toIdx, 0, removed);
+
+    if (setListing) {
+      setListing((prev) => ({ ...prev, photos: updated }));
+    } else {
+      listing.photos = updated;
+    }
+    setSelectedPhotoIndex(toIdx);
+  };
   const [isExportingBatch, setIsExportingBatch] = useState(false);
   const [copiedCanvas, setCopiedCanvas] = useState(false);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
@@ -623,28 +641,110 @@ export const ModulePictureGenerator: React.FC<ModulePictureGeneratorProps> = ({
             />
           </div>
 
-          {/* Photo Selector Strip */}
-          {listing.photos.length > 1 && (
-            <div className="w-full space-y-2 pt-2">
-              <label className="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                Select Source Photo
-              </label>
-              <div className="flex items-center gap-2.5 overflow-x-auto pb-2">
-                {listing.photos.map((photo, idx) => (
-                  <motion.button
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    key={idx}
-                    onClick={() => setSelectedPhotoIndex(idx)}
-                    className={`relative w-16 h-14 rounded-xl overflow-hidden border-2 shrink-0 transition-all cursor-pointer ${
-                      selectedPhotoIndex === idx
-                        ? 'border-indigo-500 ring-2 ring-indigo-500/30'
-                        : 'border-slate-300 dark:border-slate-800 opacity-60 hover:opacity-100'
-                    }`}
-                  >
-                    <img src={photo} alt={`Source ${idx + 1}`} className="w-full h-full object-cover" />
-                  </motion.button>
-                ))}
+          {/* Draggable & Reorderable Photo Gallery */}
+          {listing.photos.length > 0 && (
+            <div className="w-full space-y-3 pt-2 bg-slate-50 dark:bg-slate-950 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider flex items-center gap-1.5">
+                  <Grid className="w-4 h-4 text-indigo-500" />
+                  <span>Draggable Photo Gallery ({listing.photos.length} Images)</span>
+                </label>
+                <span className="text-[10px] text-slate-500 dark:text-slate-400 font-mono">
+                  Drag thumbnails or use arrows to reorder
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                {listing.photos.map((photo, idx) => {
+                  const isSelected = selectedPhotoIndex === idx;
+                  const isPrimary = idx === 0;
+                  const isBeingDragged = draggedPhotoIndex === idx;
+                  const isDragOver = dragOverPhotoIndex === idx;
+
+                  return (
+                    <div
+                      key={idx}
+                      draggable
+                      onDragStart={() => setDraggedPhotoIndex(idx)}
+                      onDragOver={(e) => {
+                        e.preventDefault();
+                        setDragOverPhotoIndex(idx);
+                      }}
+                      onDragLeave={() => setDragOverPhotoIndex(null)}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        if (draggedPhotoIndex !== null) {
+                          handleReorderPhotos(draggedPhotoIndex, idx);
+                        }
+                        setDraggedPhotoIndex(null);
+                        setDragOverPhotoIndex(null);
+                      }}
+                      onClick={() => setSelectedPhotoIndex(idx)}
+                      className={`group relative p-1.5 rounded-2xl border-2 transition-all cursor-grab active:cursor-grabbing bg-white dark:bg-slate-900 ${
+                        isSelected
+                          ? 'border-indigo-500 ring-2 ring-indigo-500/20'
+                          : isDragOver
+                          ? 'border-dashed border-amber-500 bg-amber-500/10'
+                          : 'border-slate-200 dark:border-slate-800 hover:border-slate-400'
+                      } ${isBeingDragged ? 'opacity-40 scale-95' : 'opacity-100'}`}
+                    >
+                      <div className="relative aspect-square rounded-xl overflow-hidden bg-slate-950">
+                        <img src={photo} alt={`Property ${idx + 1}`} className="w-full h-full object-cover" />
+
+                        {isPrimary && (
+                          <span className="absolute top-1 left-1 bg-indigo-600 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-md shadow-xs">
+                            Primary
+                          </span>
+                        )}
+
+                        <span className="absolute bottom-1 right-1 bg-slate-900/80 text-white text-[10px] font-mono px-1.5 py-0.5 rounded-md">
+                          #{idx + 1}
+                        </span>
+                      </div>
+
+                      {/* Quick Reorder Control Buttons */}
+                      <div className="flex items-center justify-between gap-1 pt-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleReorderPhotos(idx, idx - 1);
+                          }}
+                          disabled={idx === 0}
+                          className="p-1 rounded-lg bg-slate-100 dark:bg-slate-800 disabled:opacity-30 hover:bg-indigo-600 hover:text-white transition-colors cursor-pointer text-[10px] font-bold"
+                          title="Move Left / Earlier"
+                        >
+                          ◀
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleReorderPhotos(idx, 0);
+                          }}
+                          disabled={idx === 0}
+                          className="text-[10px] font-bold text-indigo-500 hover:underline px-1 cursor-pointer"
+                        >
+                          {isPrimary ? 'Cover' : 'Set Cover'}
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleReorderPhotos(idx, idx + 1);
+                          }}
+                          disabled={idx === listing.photos.length - 1}
+                          className="p-1 rounded-lg bg-slate-100 dark:bg-slate-800 disabled:opacity-30 hover:bg-indigo-600 hover:text-white transition-colors cursor-pointer text-[10px] font-bold"
+                          title="Move Right / Later"
+                        >
+                          ▶
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}

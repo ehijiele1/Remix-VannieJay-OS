@@ -47,13 +47,18 @@ export const ModuleCaptionSuite: React.FC<ModuleCaptionSuiteProps> = ({
   const [activePlatform, setActivePlatform] = useState<'linkedin' | 'instagram' | 'facebook' | 'whatsapp' | 'seo'>('linkedin');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
-  const [viewMode, setViewMode] = useState<'standard' | 'compare'>('standard');
+  const [viewMode, setViewMode] = useState<'standard' | 'compare' | 'all-cards'>('standard');
+  const [copyNotification, setCopyNotification] = useState<string | null>(null);
   const [toneA, setToneA] = useState<'Luxury' | 'Urgent' | 'Investor' | 'Family'>('Luxury');
   const [toneB, setToneB] = useState<'Luxury' | 'Urgent' | 'Investor' | 'Family'>('Urgent');
 
-  const handleCopy = (text: string, key: string) => {
+  const handleCopy = (text: string, key: string, label?: string) => {
     navigator.clipboard.writeText(text);
     setCopiedKey(key);
+    if (label) {
+      setCopyNotification(`${label} copied to clipboard!`);
+      setTimeout(() => setCopyNotification(null), 3000);
+    }
     setTimeout(() => {
       setCopiedKey(null);
     }, 2000);
@@ -209,21 +214,35 @@ export const ModuleCaptionSuite: React.FC<ModuleCaptionSuiteProps> = ({
           <motion.button
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
-            onClick={() => setViewMode(viewMode === 'standard' ? 'compare' : 'standard')}
+            onClick={() => setViewMode(viewMode === 'all-cards' ? 'standard' : 'all-cards')}
             className={`font-semibold text-xs px-4 py-2.5 rounded-full shadow-sm flex items-center gap-2 transition-all cursor-pointer ${
-              viewMode === 'compare'
-                ? 'bg-purple-600 hover:bg-purple-500 text-white'
-                : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-300'
+              viewMode === 'all-cards'
+                ? 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700'
             }`}
           >
-            <Columns className="w-4 h-4 text-purple-400" />
-            <span>{viewMode === 'compare' ? 'Exit Compare Mode' : 'Compare Tones Side-by-Side'}</span>
+            <Columns className="w-4 h-4 text-indigo-400" />
+            <span>{viewMode === 'all-cards' ? 'Tab View' : 'All Platform Cards Grid'}</span>
           </motion.button>
 
           <motion.button
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
-            onClick={() => handleCopy(fullBundleText, 'full-bundle')}
+            onClick={() => setViewMode(viewMode === 'compare' ? 'standard' : 'compare')}
+            className={`font-semibold text-xs px-4 py-2.5 rounded-full shadow-sm flex items-center gap-2 transition-all cursor-pointer ${
+              viewMode === 'compare'
+                ? 'bg-purple-600 hover:bg-purple-500 text-white'
+                : 'bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 hover:bg-slate-300 dark:hover:bg-slate-700'
+            }`}
+          >
+            <Columns className="w-4 h-4 text-purple-400" />
+            <span>{viewMode === 'compare' ? 'Exit Compare' : 'Compare Tones'}</span>
+          </motion.button>
+
+          <motion.button
+            whileHover={{ scale: 1.02 }}
+            whileTap={{ scale: 0.98 }}
+            onClick={() => handleCopy(fullBundleText, 'full-bundle', 'Full Bundle')}
             className="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs px-4 py-2.5 rounded-full shadow-sm flex items-center gap-2 transition-all cursor-pointer"
           >
             {copiedKey === 'full-bundle' ? (
@@ -234,7 +253,7 @@ export const ModuleCaptionSuite: React.FC<ModuleCaptionSuiteProps> = ({
             ) : (
               <>
                 <Copy className="w-4 h-4" />
-                <span>Copy Caption + Hashtags</span>
+                <span>Copy Bundle</span>
               </>
             )}
           </motion.button>
@@ -275,8 +294,116 @@ export const ModuleCaptionSuite: React.FC<ModuleCaptionSuiteProps> = ({
         </div>
       </motion.div>
 
-      {/* Side-by-Side Tone Comparison Mode */}
-      {viewMode === 'compare' ? (
+      {/* Copy Notification Toast Banner */}
+      {copyNotification && (
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -10 }}
+          className="bg-emerald-600 text-white font-medium text-xs px-4 py-3 rounded-2xl shadow-md flex items-center justify-between gap-3 border border-emerald-500"
+        >
+          <div className="flex items-center gap-2">
+            <Check className="w-4 h-4 text-emerald-200 shrink-0" />
+            <span>{copyNotification}</span>
+          </div>
+          <span className="text-[10px] font-mono bg-emerald-700/60 px-2 py-0.5 rounded-full">Clipboard Sync</span>
+        </motion.div>
+      )}
+
+      {/* All Platform Cards Grid Mode */}
+      {viewMode === 'all-cards' ? (
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="font-heading text-lg font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                <Columns className="w-5 h-5 text-indigo-500" />
+                <span>All Platform Social Media Cards</span>
+              </h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Individual platform caption cards. Click any 'Copy to Clipboard' button to grab the specific platform text instantly.
+              </p>
+            </div>
+            <span className="text-xs font-mono text-indigo-400 bg-indigo-500/10 px-3 py-1 rounded-full border border-indigo-500/20">
+              4 Active Social Channels
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {platforms.filter((p) => p.id !== 'seo').map((platform) => {
+              const Icon = platform.icon;
+              const text = platform.text;
+              const isCopied = copiedKey === platform.id;
+
+              return (
+                <div
+                  key={platform.id}
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 rounded-3xl shadow-sm flex flex-col justify-between gap-4 hover:border-indigo-500/40 transition-all"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                      <div className="flex items-center gap-2.5">
+                        <div className="p-2 rounded-xl bg-indigo-500/10 text-indigo-500 border border-indigo-500/20">
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                            {platform.label} Caption
+                          </h4>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400 font-mono">
+                            {text.length} chars • ~{text ? text.split(/\s+/).length : 0} words
+                          </span>
+                        </div>
+                      </div>
+
+                      <motion.button
+                        whileHover={{ scale: 1.03 }}
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => handleCopy(text, platform.id, platform.label)}
+                        className={`text-xs font-bold px-3.5 py-2 rounded-xl flex items-center gap-1.5 transition-all cursor-pointer shadow-xs ${
+                          isCopied
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                        }`}
+                      >
+                        {isCopied ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-emerald-200" />
+                            <span>Copied!</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Copy to Clipboard</span>
+                          </>
+                        )}
+                      </motion.button>
+                    </div>
+
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed italic">
+                      {platform.desc}
+                    </p>
+
+                    <div className="p-3.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl font-sans text-xs text-slate-900 dark:text-slate-100 leading-relaxed whitespace-pre-wrap min-h-[140px]">
+                      {text || 'No caption generated.'}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px]">
+                    <span className="text-slate-400">Ready to post</span>
+                    <button
+                      onClick={() => handleCopy(`${text}\n\n${hashtags.join(' ')}`, `full-${platform.id}`, `${platform.label} + Hashtags`)}
+                      className="text-indigo-500 hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Copy className="w-3 h-3" />
+                      <span>Copy with Hashtags</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : viewMode === 'compare' ? (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl shadow-sm space-y-6">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-4">
             <div>

@@ -1,14 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { GoogleGenAI } from '@google/genai';
 import { SYSTEM_PROMPT_A } from '@/lib/ai-service';
+import { validateApiPayload } from '@/lib/security-utils';
 
 export async function POST(req: NextRequest) {
   try {
     const apiKey = process.env.GEMINI_API_KEY;
     const body = await req.json();
+
+    const validation = validateApiPayload(body);
+    if (!validation.isValid) {
+      return NextResponse.json({ error: validation.error }, { status: 400 });
+    }
+
     const { base64Image } = body;
 
-    if (!base64Image) {
+    if (!base64Image || typeof base64Image !== 'string') {
       return NextResponse.json(
         { error: 'Invalid payload: eFlier image data is required.' },
         { status: 400 }
